@@ -1,0 +1,158 @@
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+/**
+ * DBLab assignment submission editor and runnable read-only viewer.
+ *
+ * @module     assignsubmission_dblab/editor
+ * @copyright  2026 Boban Blagojević
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+import {mountWorkspace} from 'filter_dblab/ui/workspace';
+import {mountNosqlWorkspace} from 'filter_dblab/ui/nosql_workspace';
+import {mountServerWorkspace} from 'filter_dblab/ui/server_workspace';
+import {mountErEditor} from 'filter_dblab/ui/er_editor';
+
+const EMPTY_ER = {schema: 'er-v1', entities: [], relationships: [], generalizations: []};
+
+/**
+ * Build a dblab-v1 configuration object.
+ *
+ * @param {Object} opts
+ * @param {string} value
+ * @param {boolean} readOnly
+ * @returns {Object}
+ */
+const buildCfg = (opts, value, readOnly) => {
+    const eng = opts.engine || 'sqlite';
+    const isNosql = eng === 'document' || eng === 'kv' || eng === 'graph';
+    let engine = eng;
+    if (eng === 'ra') {
+        engine = 'sqlite';
+    } else if (isNosql) {
+        engine = 'nosql';
+    }
+    return {
+        schema: 'dblab-v1',
+        engine,
+        language: eng === 'ra' ? 'ra' : 'sql',
+        model: isNosql ? eng : 'document',
+        dataset: opts.dataset || 'skola',
+        customSchemaSql: opts.customSchemaSql || '',
+        starterSql: value || opts.starterSql || '',
+        mode: readOnly ? 'readonly' : 'sandbox',
+        ui: {
+            showSchemaTree: true,
+            showErDiagram: true,
+            allowStepper: false,
+            allowPlan: true,
+            allowLanguages: false,
+            allowSessions: false,
+            allowBackup: false,
+            allowRun: true,
+            maxRows: 200,
+        },
+    };
+};
+
+/**
+ * Parse an er-v1 JSON string or return an empty model.
+ *
+ * @param {string} raw
+ * @returns {Object}
+ */
+const parseEr = (raw) => {
+    if (!raw) {
+        return EMPTY_ER;
+    }
+    try {
+        const obj = JSON.parse(raw);
+        return obj && obj.schema === 'er-v1' ? obj : EMPTY_ER;
+    } catch (e) {
+        return EMPTY_ER;
+    }
+};
+
+/**
+ * Mount the appropriate DBLab workspace by engine type.
+ *
+ * @param {HTMLElement} host
+ * @param {Object} cfg
+ * @param {Object} opts
+ * @param {Function|null} onErChange
+ */
+const mountByEngine = async(host, cfg, opts, onErChange) => {
+    if (cfg.engine === 'er') {
+        await mountErEditor(host, cfg, onErChange);
+    } else if (cfg.engine === 'nosql') {
+        await mountNosqlWorkspace(host, cfg);
+    } else if (cfg.engine === 'mysql') {
+        await mountServerWorkspace(host, cfg, opts.contextid || 0);
+    } else {
+        await mountWorkspace(host, cfg, opts.sqljsBase || '');
+    }
+};
+
+/**
+ * Mount the interactive DBLab workspace inside the submission form.
+ *
+ * @param {string} hostId
+ * @param {string} fieldName
+ * @param {Object} opts
+ */
+export const initEditor = async(hostId, fieldName, opts = {}) => {
+    const host = document.getElementById(hostId);
+    const input = document.querySelector(`input[name="${fieldName}"]`);
+    if (!host || !input) {
+        return;
+    }
+    const cfg = buildCfg(opts, input.value, false);
+    if (cfg.engine === 'er') {
+        cfg.model = parseEr(input.value || opts.starterSql || '');
+        await mountByEngine(host, cfg, opts, (model) => {
+            input.value = JSON.stringify(model);
+        });
+        return;
+    }
+    await mountByEngine(host, cfg, opts, null);
+    const editor = host.querySelector('[data-region="sql-input"]');
+    if (editor) {
+        const sync = () => {
+            input.value = editor.value;
+        };
+        editor.addEventListener('input', sync);
+        editor.addEventListener('change', sync);
+        sync();
+    }
+};
+
+/**
+ * Mount the runnable read-only DBLab viewer for grading and review.
+ *
+ * @param {string} hostId
+ * @param {string} payload
+ * @param {Object} opts
+ */
+export const initViewer = async(hostId, payload, opts = {}) => {
+    const host = document.getElementById(hostId);
+    if (!host || !payload) {
+        return;
+    }
+    const cfg = buildCfg(opts, payload, true);
+    if (cfg.engine === 'er') {
+        cfg.model = parseEr(payload);
+    }
+    await mountByEngine(host, cfg, opts, null);
+};
