@@ -1,5 +1,7 @@
 # DBLab Submission (Moodle Assignment Submission Plugin)
 
+**Website:** [DBLab on CodeLab Edu](https://codelabedu.com/sqlite-database-lab-moodle) · [playground](https://codelabedu.com/play-dblab) · [free question packs](https://codelabedu.com/packs)
+
 **DBLab** (`assignsubmission_dblab`) lets students write and run SQL, Relational Algebra, NoSQL queries or design Chen ER diagrams directly inside a Moodle **Assignment**, and lets teachers run and review submissions in the Moodle Grader interface.
 
 ## Requirements
