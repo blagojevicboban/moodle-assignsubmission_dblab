@@ -20,10 +20,6 @@
  * @copyright  2026 Boban Blagojević
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-import {mountWorkspace} from 'filter_dblab/ui/workspace';
-import {mountNosqlWorkspace} from 'filter_dblab/ui/nosql_workspace';
-import {mountServerWorkspace} from 'filter_dblab/ui/server_workspace';
-import {mountErEditor} from 'filter_dblab/ui/er_editor';
 
 const EMPTY_ER = {schema: 'er-v1', entities: [], relationships: [], generalizations: []};
 
@@ -95,12 +91,16 @@ const parseEr = (raw) => {
  */
 const mountByEngine = async(host, cfg, opts, onErChange) => {
     if (cfg.engine === 'er') {
+        const {mountErEditor} = await import('filter_dblab/ui/er_editor-lazy');
         await mountErEditor(host, cfg, onErChange);
     } else if (cfg.engine === 'nosql') {
+        const {mountNosqlWorkspace} = await import('filter_dblab/ui/nosql_workspace-lazy');
         await mountNosqlWorkspace(host, cfg);
     } else if (cfg.engine === 'mysql') {
+        const {mountServerWorkspace} = await import('filter_dblab/ui/server_workspace-lazy');
         await mountServerWorkspace(host, cfg, opts.contextid || 0);
     } else {
+        const {mountWorkspace} = await import('filter_dblab/ui/workspace-lazy');
         await mountWorkspace(host, cfg, opts.sqljsBase || '');
     }
 };

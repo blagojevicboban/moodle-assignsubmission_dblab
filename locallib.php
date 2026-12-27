@@ -85,6 +85,63 @@ class assign_submission_dblab extends assign_submission_plugin {
     }
 
     /**
+     * Default dataset identifier following the site DBLab data language setting.
+     *
+     * @return string
+     */
+    public static function default_dataset(): string {
+        return get_config('filter_dblab', 'datalang') === 'sr' ? 'skola' : 'school';
+    }
+
+    /**
+     * Grouped dataset options for the assignment settings select, site data language first.
+     *
+     * @return array<string, array<string, string>>
+     */
+    public static function dataset_options(): array {
+        $sitelang = get_config('filter_dblab', 'datalang') === 'sr' ? 'sr' : 'en';
+        $groups = [
+            get_string('engine_sqlite', 'assignsubmission_dblab') => [
+                ['en' => 'school', 'sr' => 'skola', 'str' => 'dataset_skola'],
+                ['en' => 'library', 'sr' => 'biblioteka', 'str' => 'dataset_biblioteka'],
+                ['en' => 'store', 'sr' => 'prodavnica', 'str' => 'dataset_prodavnica'],
+                ['en' => 'company', 'sr' => 'kompanija', 'str' => 'dataset_kompanija'],
+                ['en' => 'movies', 'sr' => 'filmovi', 'str' => 'dataset_filmovi'],
+                ['en' => 'hospital', 'sr' => 'bolnica', 'str' => 'dataset_bolnica'],
+            ],
+            get_string('engine_document', 'assignsubmission_dblab') => [
+                ['en' => 'school_doc', 'sr' => 'skola_doc', 'str' => 'dataset_skola_doc'],
+                ['en' => 'store_doc', 'sr' => 'prodavnica_doc', 'str' => 'dataset_prodavnica_doc'],
+                ['en' => 'blog_en_doc', 'sr' => 'blog_doc', 'str' => 'dataset_blog_doc'],
+            ],
+            get_string('engine_kv', 'assignsubmission_dblab') => [
+                ['en' => 'session_cache', 'sr' => 'kes_sesije', 'str' => 'dataset_kes_sesije'],
+                ['en' => 'leaderboard', 'sr' => 'rang_lista', 'str' => 'dataset_rang_lista'],
+                ['en' => 'shopping_cart', 'sr' => 'korpa', 'str' => 'dataset_korpa'],
+            ],
+            get_string('engine_graph', 'assignsubmission_dblab') => [
+                ['en' => 'social_network', 'sr' => 'drustvena_mreza', 'str' => 'dataset_drustvena_mreza'],
+                ['en' => 'movies_graph', 'sr' => 'filmovi_graf', 'str' => 'dataset_filmovi_graf'],
+                ['en' => 'road_network', 'sr' => 'saobracaj', 'str' => 'dataset_saobracaj'],
+            ],
+        ];
+        $otherlang = $sitelang === 'sr' ? 'en' : 'sr';
+        $othersuffix = ' (' . get_string('datalang_' . $otherlang, 'filter_dblab') . ')';
+        $out = [];
+        foreach ($groups as $grouplabel => $items) {
+            $first = [];
+            $other = [];
+            foreach ($items as $item) {
+                $name = get_string($item['str'], 'filter_dblab');
+                $first[$item[$sitelang]] = $name;
+                $other[$item[$otherlang]] = $name . $othersuffix;
+            }
+            $out[$grouplabel] = $first + $other;
+        }
+        return $out;
+    }
+
+    /**
      * Settings for this submission plugin in the assignment form.
      *
      * @param MoodleQuickForm $mform
@@ -92,13 +149,13 @@ class assign_submission_dblab extends assign_submission_plugin {
      */
     public function get_settings(MoodleQuickForm $mform) {
         $engines = [
-            'sqlite' => 'SQLite (SQL)',
-            'ra' => 'Relational Algebra',
-            'mysql' => 'MariaDB / MySQL',
-            'document' => 'NoSQL — Document (Mongo)',
-            'kv' => 'NoSQL — Key-Value (Redis)',
-            'graph' => 'NoSQL — Graph (Cypher)',
-            'er' => 'Chen ER Diagram',
+            'sqlite' => get_string('engine_sqlite', 'assignsubmission_dblab'),
+            'ra' => get_string('engine_ra', 'assignsubmission_dblab'),
+            'mysql' => get_string('engine_mysql', 'assignsubmission_dblab'),
+            'document' => get_string('engine_document', 'assignsubmission_dblab'),
+            'kv' => get_string('engine_kv', 'assignsubmission_dblab'),
+            'graph' => get_string('engine_graph', 'assignsubmission_dblab'),
+            'er' => get_string('engine_er', 'assignsubmission_dblab'),
         ];
         $mform->addElement('select', 'assignsubmission_dblab_engine', get_string('engine', 'assignsubmission_dblab'), $engines);
         $mform->addHelpButton('assignsubmission_dblab_engine', 'engine', 'assignsubmission_dblab');
@@ -106,15 +163,15 @@ class assign_submission_dblab extends assign_submission_plugin {
         $mform->hideIf('assignsubmission_dblab_engine', 'assignsubmission_dblab_enabled', 'notchecked');
 
         $mform->addElement(
-            'text',
+            'selectgroups',
             'assignsubmission_dblab_dataset',
             get_string('dataset', 'assignsubmission_dblab'),
-            ['size' => 30]
+            self::dataset_options()
         );
-        $mform->setType('assignsubmission_dblab_dataset', PARAM_ALPHANUMEXT);
         $mform->addHelpButton('assignsubmission_dblab_dataset', 'dataset', 'assignsubmission_dblab');
-        $mform->setDefault('assignsubmission_dblab_dataset', (string) ($this->get_config('dataset') ?: 'skola'));
+        $mform->setDefault('assignsubmission_dblab_dataset', (string) ($this->get_config('dataset') ?: self::default_dataset()));
         $mform->hideIf('assignsubmission_dblab_dataset', 'assignsubmission_dblab_enabled', 'notchecked');
+        $mform->hideIf('assignsubmission_dblab_dataset', 'assignsubmission_dblab_engine', 'eq', 'er');
 
         $mform->addElement(
             'textarea',
@@ -126,6 +183,7 @@ class assign_submission_dblab extends assign_submission_plugin {
         $mform->addHelpButton('assignsubmission_dblab_customschemasql', 'customschemasql', 'assignsubmission_dblab');
         $mform->setDefault('assignsubmission_dblab_customschemasql', (string) $this->get_config('customschemasql'));
         $mform->hideIf('assignsubmission_dblab_customschemasql', 'assignsubmission_dblab_enabled', 'notchecked');
+        $mform->hideIf('assignsubmission_dblab_customschemasql', 'assignsubmission_dblab_engine', 'eq', 'er');
 
         $mform->addElement(
             'textarea',
@@ -147,7 +205,7 @@ class assign_submission_dblab extends assign_submission_plugin {
      */
     public function save_settings(stdClass $data) {
         $this->set_config('engine', (string) ($data->assignsubmission_dblab_engine ?? 'sqlite'));
-        $this->set_config('dataset', trim((string) ($data->assignsubmission_dblab_dataset ?? 'skola')));
+        $this->set_config('dataset', trim((string) ($data->assignsubmission_dblab_dataset ?? self::default_dataset())));
         $this->set_config('customschemasql', trim((string) ($data->assignsubmission_dblab_customschemasql ?? '')));
         $this->set_config('startersql', trim((string) ($data->assignsubmission_dblab_startersql ?? '')));
         return true;
@@ -185,7 +243,7 @@ class assign_submission_dblab extends assign_submission_plugin {
             self::FIELD,
             [
                 'engine' => (string) ($this->get_config('engine') ?: 'sqlite'),
-                'dataset' => (string) ($this->get_config('dataset') ?: 'skola'),
+                'dataset' => (string) ($this->get_config('dataset') ?: self::default_dataset()),
                 'customSchemaSql' => (string) $this->get_config('customschemasql'),
                 'starterSql' => (string) $this->get_config('startersql'),
                 'sqljsBase' => $CFG->wwwroot . '/filter/dblab/thirdparty/sqljs',
@@ -206,6 +264,23 @@ class assign_submission_dblab extends assign_submission_plugin {
     public function save(stdClass $submission, stdClass $data) {
         global $DB;
         $raw = (string) ($data->{self::FIELD} ?? '');
+        $trimmed = trim($raw);
+        if (strlen($trimmed) > self::MAX_BYTES) {
+            $maxkb = (int) round(self::MAX_BYTES / 1024);
+            $this->set_error(get_string('error_toolarge', 'assignsubmission_dblab', $maxkb));
+            return false;
+        }
+        $engine = (string) ($this->get_config('engine') ?: 'sqlite');
+        if ($engine === 'er' && $trimmed !== '') {
+            $decoded = json_decode($trimmed, true);
+            if (
+                !is_array($decoded) || ($decoded['schema'] ?? '') !== 'er-v1'
+                || !is_array($decoded['entities'] ?? null)
+            ) {
+                $this->set_error(get_string('error_invalider', 'assignsubmission_dblab'));
+                return false;
+            }
+        }
         [$payload, $count] = $this->parse_payload($raw);
         $existing = $this->get_record((int) $submission->id);
         if ($existing) {
@@ -257,7 +332,7 @@ class assign_submission_dblab extends assign_submission_plugin {
             (string) $rec->payload,
             [
                 'engine' => (string) ($this->get_config('engine') ?: 'sqlite'),
-                'dataset' => (string) ($this->get_config('dataset') ?: 'skola'),
+                'dataset' => (string) ($this->get_config('dataset') ?: self::default_dataset()),
                 'customSchemaSql' => (string) $this->get_config('customschemasql'),
                 'sqljsBase' => $CFG->wwwroot . '/filter/dblab/thirdparty/sqljs',
                 'contextid' => (int) $this->assignment->get_context()->id,

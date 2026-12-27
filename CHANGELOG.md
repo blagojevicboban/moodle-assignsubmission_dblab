@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 (2026-12-27)
+
+- Localized all database engine names in assignment settings (`en`, `sr_lt`, `sr_cr`).
+- Default dataset now follows `filter_dblab/datalang` (`school` on English sites, `skola` on Serbian sites).
+- Clear validation errors when a submission exceeds 256 KB or contains malformed `er-v1` JSON, instead of silently saving an empty submission.
+- Added PHPUnit test suite (`tests/locallib_test.php`) and enabled `phpunit` in Moodle Plugin CI.
+- Added `$plugin->source` and `$plugin->tracker` in `version.php`, updated `filter_dblab` dependency to `2026122700` (1.9.0+), raised maturity to `MATURITY_BETA`, added grouped dataset picker (`selectgroups`), lazy-loaded `filter_dblab` workspaces, and aligned `description.html` with the DBLab plugin family.
+
 ## 0.1.0 (2026-12-15)
 
 - First release: DBLab as an assignment submission type. Students write and run database queries or draw an ER diagram directly in the assignment.
