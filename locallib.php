@@ -231,26 +231,24 @@ class assign_submission_dblab extends assign_submission_plugin {
         $mform->addElement('hidden', self::FIELD, $stored);
         $mform->setType(self::FIELD, PARAM_RAW);
         $hostid = 'assignsubmission_dblab_editor_' . ($submission ? (int) $submission->id : 0);
+        global $CFG;
         $mform->addElement(
             'static',
             'assignsubmission_dblab_host',
             get_string('submissionlabel', 'assignsubmission_dblab'),
-            html_writer::div('', 'assignsubmission_dblab_container', ['id' => $hostid])
+            html_writer::div('', 'assignsubmission_dblab_container', [
+                'id' => $hostid,
+                'data-settings' => json_encode([
+                    'engine' => (string) ($this->get_config('engine') ?: 'sqlite'),
+                    'dataset' => (string) ($this->get_config('dataset') ?: self::default_dataset()),
+                    'customSchemaSql' => (string) $this->get_config('customschemasql'),
+                    'starterSql' => (string) $this->get_config('startersql'),
+                    'sqljsBase' => $CFG->wwwroot . '/filter/dblab/thirdparty/sqljs',
+                    'contextid' => (int) $this->assignment->get_context()->id,
+                ]),
+            ])
         );
-        global $CFG;
-        $args = [
-            $hostid,
-            self::FIELD,
-            [
-                'engine' => (string) ($this->get_config('engine') ?: 'sqlite'),
-                'dataset' => (string) ($this->get_config('dataset') ?: self::default_dataset()),
-                'customSchemaSql' => (string) $this->get_config('customschemasql'),
-                'starterSql' => (string) $this->get_config('startersql'),
-                'sqljsBase' => $CFG->wwwroot . '/filter/dblab/thirdparty/sqljs',
-                'contextid' => (int) $this->assignment->get_context()->id,
-            ],
-        ];
-        $PAGE->requires->js_call_amd('assignsubmission_dblab/editor', 'initEditor', $args);
+        $PAGE->requires->js_call_amd('assignsubmission_dblab/editor', 'initEditor', [$hostid, self::FIELD]);
         return true;
     }
 
@@ -325,21 +323,20 @@ class assign_submission_dblab extends assign_submission_plugin {
         if (!$rec || empty($rec->payload)) {
             return '';
         }
-        $hostid = 'assignsubmission_dblab_view_' . (int) $submission->id;
         global $CFG;
-        $args = [
-            $hostid,
-            (string) $rec->payload,
-            [
-                'engine' => (string) ($this->get_config('engine') ?: 'sqlite'),
-                'dataset' => (string) ($this->get_config('dataset') ?: self::default_dataset()),
-                'customSchemaSql' => (string) $this->get_config('customschemasql'),
-                'sqljsBase' => $CFG->wwwroot . '/filter/dblab/thirdparty/sqljs',
-                'contextid' => (int) $this->assignment->get_context()->id,
-            ],
-        ];
-        $PAGE->requires->js_call_amd('assignsubmission_dblab/editor', 'initViewer', $args);
-        return html_writer::div('', 'assignsubmission_dblab_container', ['id' => $hostid]);
+        $hostid = 'assignsubmission_dblab_view_' . (int) $submission->id;
+        $PAGE->requires->js_call_amd('assignsubmission_dblab/editor', 'initViewer', [$hostid]);
+        return html_writer::div('', 'assignsubmission_dblab_container', [
+                'id' => $hostid,
+                'data-payload' => (string) $rec->payload,
+                'data-settings' => json_encode([
+                    'engine' => (string) ($this->get_config('engine') ?: 'sqlite'),
+                    'dataset' => (string) ($this->get_config('dataset') ?: self::default_dataset()),
+                    'customSchemaSql' => (string) $this->get_config('customschemasql'),
+                    'sqljsBase' => $CFG->wwwroot . '/filter/dblab/thirdparty/sqljs',
+                    'contextid' => (int) $this->assignment->get_context()->id,
+                ]),
+            ]);
     }
 
     /**

@@ -24,6 +24,14 @@
 const EMPTY_ER = {schema: 'er-v1', entities: [], relationships: [], generalizations: []};
 
 /**
+ * Read the settings that PHP left on the element: js_call_amd is only for short arguments.
+ *
+ * @param {HTMLElement} host
+ * @returns {Object}
+ */
+const readSettings = (host) => JSON.parse(host.dataset.settings || '{}');
+
+/**
  * Build a dblab-v1 configuration object.
  *
  * @param {Object} opts
@@ -110,14 +118,14 @@ const mountByEngine = async(host, cfg, opts, onErChange) => {
  *
  * @param {string} hostId
  * @param {string} fieldName
- * @param {Object} opts
  */
-export const initEditor = async(hostId, fieldName, opts = {}) => {
+export const initEditor = async(hostId, fieldName) => {
     const host = document.getElementById(hostId);
     const input = document.querySelector(`input[name="${fieldName}"]`);
     if (!host || !input) {
         return;
     }
+    const opts = readSettings(host);
     const cfg = buildCfg(opts, input.value, false);
     if (cfg.engine === 'er') {
         cfg.model = parseEr(input.value || opts.starterSql || '');
@@ -141,15 +149,15 @@ export const initEditor = async(hostId, fieldName, opts = {}) => {
 /**
  * Mount the runnable read-only DBLab viewer for grading and review.
  *
- * @param {string} hostId
- * @param {string} payload
- * @param {Object} opts
+ * @param {string} hostId element with data-payload and data-settings
  */
-export const initViewer = async(hostId, payload, opts = {}) => {
+export const initViewer = async(hostId) => {
     const host = document.getElementById(hostId);
-    if (!host || !payload) {
+    const payload = host?.dataset.payload;
+    if (!payload) {
         return;
     }
+    const opts = readSettings(host);
     const cfg = buildCfg(opts, payload, true);
     if (cfg.engine === 'er') {
         cfg.model = parseEr(payload);
